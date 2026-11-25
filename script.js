@@ -324,6 +324,9 @@
       tab: "games",
       done: { o: false, a: false },
       pickOpen: true,
+      rtype: "chat",
+      faction: "Север",
+      partner: "",
     };
   }
   var S = fresh();
@@ -356,7 +359,7 @@
         if (i <= gi) n++;
       }
     });
-    return B[id].name + (tot > 1 ? " #" + n : "");
+    return B[id].name + (tot > 1 ? " " + n : "");
   }
 
   function parseLine(line) {
@@ -477,7 +480,7 @@
         mult = isWeek(gs.id) ? 1.5 : 1,
         per = {};
       P.forEach(function (p) {
-        per[p.id] = r2(gpts(gs, g, p.id) * mult);
+        per[p.id] = gs.ex && gs.ex[p.id] ? 0 : r2(gpts(gs, g, p.id) * mult);
         out.tot[p.id] += per[p.id];
       });
       out.games.push({ gs: gs, g: g, mult: mult, per: per, name: gname(gi) });
@@ -494,6 +497,7 @@
     if (!n) return w;
     P.forEach(function (p) {
       var s = 0;
+      if (gs.ex && gs.ex[p.id]) return;
       if (g.kind === "chk") {
         s = cnt(gs, p.id, "a");
         if (s > R) w.push(p.name + ": верных " + s + ", а раундов " + R + ".");
@@ -668,11 +672,26 @@
         "</th>";
     });
     h += "</tr></thead><tbody>";
-    P.forEach(function (p) {
+    var AP = P.filter(function (p) {
+        return !(gs.ex && gs.ex[p.id]);
+      }),
+      XP = P.filter(function (p) {
+        return gs.ex && gs.ex[p.id];
+      });
+    if (!AP.length)
+      h +=
+        '<tr><td colspan="' +
+        (cs.length + 1) +
+        '" class="empty">Все участники убраны из этой игры.</td></tr>';
+    AP.forEach(function (p) {
       h +=
         '<tr><td class="l sticky" title="' +
         esc(nid(p)) +
-        '">' +
+        '"><button type="button" class="xb" data-act="exc" data-gi="' +
+        gi +
+        '" data-id="' +
+        p.id +
+        '" title="Убрать из этой игры">×</button>' +
         esc(p.name) +
         "</td>";
       cs.forEach(function (c) {
@@ -680,7 +699,26 @@
       });
       h += "</tr>";
     });
-    return h + "</tbody></table></div></div></div>";
+    h += "</tbody></table></div>";
+    if (XP.length) {
+      h +=
+        '<div class="sub">Убраны из игры — нажмите, чтобы вернуть</div><div class="chips">' +
+        XP.map(function (p) {
+          return (
+            '<button type="button" class="chip add" data-act="exc" data-gi="' +
+            gi +
+            '" data-id="' +
+            p.id +
+            '" title="' +
+            esc(nid(p)) +
+            '">' +
+            esc(p.name) +
+            "</button>"
+          );
+        }).join("") +
+        "</div>";
+    }
+    return h + "</div></div>";
   }
   var Q = "";
   function norm(t) {
@@ -714,7 +752,7 @@
               '">' +
               (isWeek(g.id) ? "★ " : "") +
               esc(g.name) +
-              (used[g.id] ? " · " + used[g.id] : "") +
+              (used[g.id] ? " — " + used[g.id] : "") +
               "</button>"
             );
           }).join("") +
@@ -787,28 +825,69 @@
     });
     return L.join("\n");
   }
-  function hostText() {
-    var L = [personStr(S.leader, "ВЕДУЩИЙ [АЙДИ]")];
-    if (S.t1 && S.t2) L.push("Время: " + S.t1 + " - " + S.t2);
-    if (S.watcher.trim()) L.push("Следил: " + personStr(S.watcher));
-    var tot = {},
-      ord = [];
+  var CNT = { klad: 1, babochka: 1, labir: 1, vossozd: 1, duel: 1 };
+  var RT = [
+    ["chat", "Игровая / чат"],
+    ["foreign", "Игры иноплеменного"],
+    ["jr", "Совместные: Речной + Речной"],
+    ["jf", "Совместные: Речной + иноплеменный"],
+  ];
+  function gamesLine() {
+    var parts = [],
+      idx = {};
     S.games.forEach(function (gs) {
-      if (!(gs.id in tot)) {
-        tot[gs.id] = 0;
-        ord.push(gs.id);
+      if (CNT[gs.id]) {
+        if (idx[gs.id] === undefined) {
+          idx[gs.id] = parts.length;
+          parts.push({ id: gs.id, n: 0 });
+        }
+        parts[idx[gs.id]].n++;
+      } else {
+        if (idx[gs.id] === undefined) {
+          idx[gs.id] = parts.length;
+          parts.push({ id: gs.id, n: 0 });
+        }
+        parts[idx[gs.id]].n += gs.rounds;
       }
-      tot[gs.id] += gs.rounds;
     });
-    L.push(
+    return (
       "Игры: " +
-        ord
-          .map(function (id) {
-            return B[id].name + " (" + tot[id] + ")";
-          })
-          .join(", "),
+      parts
+        .map(function (x) {
+          return B[x.id].name + " (" + x.n + ")";
+        })
+        .join(", ")
     );
+  }
+  function timeStr(t) {
+    var a = S.t1 || "чч:мм",
+      b = S.t2 || "чч:мм";
+    return a + (t === "foreign" ? "-" : " - ") + b;
+  }
+  function hostText() {
+    var t = S.rtype,
+      me = personStr(S.leader, "Имя [АЙДИ]"),
+      other = personStr(S.partner, "Имя [АЙДИ]"),
+      w = personStr(S.watcher, "Имя [АЙДИ]"),
+      L = [];
+    if (t === "foreign") L.push(S.faction);
+    if (t === "jf") L.push(S.faction + " и Река");
+    L.push(dateStr());
+    if (t === "jf") {
+      L.push("Время: " + timeStr(t));
+      L.push(other + " (и) и " + me);
+    } else {
+      L.push(t === "jr" ? other + " и " + me : me);
+      L.push("Время: " + timeStr(t));
+      if (S.watcher.trim() && (t === "chat" || t === "foreign"))
+        L.push((t === "foreign" ? "Следил " : "Следил: ") + w);
+    }
+    L.push(gamesLine());
     return L.join("\n");
+  }
+  function updHost() {
+    var e = $("repHost");
+    if (e) e.value = hostText();
   }
   function renderRes() {
     var C = calc(),
@@ -840,8 +919,11 @@
         p.id +
         "</td>";
       C.games.forEach(function (x) {
+        var exd = x.gs.ex && x.gs.ex[p.id];
         h +=
-          '<td class="m">' + (x.per[p.id] ? fmt(x.per[p.id]) : "·") + "</td>";
+          '<td class="m">' +
+          (exd ? "—" : x.per[p.id] ? fmt(x.per[p.id]) : "—") +
+          "</td>";
       });
       h += '<td class="p"><b>' + fmt(C.tot[p.id]) + "</b></td></tr>";
     });
@@ -854,12 +936,16 @@
         notes.push(x.name + ": " + m);
       });
     });
+    if ((S.rtype === "jr" || S.rtype === "jf") && !S.partner.trim())
+      notes.push("Не заполнен второй ведущий.");
     h += warnsHtml(notes);
     h += '<div class="label">Отчёт под блог</div>';
     h +=
       '<textarea readonly id="repBlog" style="min-height:160px"></textarea><button class="btn main wide" type="button" data-act="copy" data-src="repBlog">Скопировать отчёт для блога</button>';
     h +=
-      '<div class="label">Отчёт ведущего</div><textarea readonly id="repHost" style="min-height:110px"></textarea><button class="btn main wide" type="button" data-act="copy" data-src="repHost">Скопировать отчёт ведущего</button>';
+      '<div class="label">Отчёт об играх</div>';
+    h +=
+      '<textarea id="repHost"spellcheck="false" style="min-height:130px"></textarea><button class="btn main wide" type="button" data-act="copy" data-src="repHost">Скопировать отчёт</button>';
     el.innerHTML = h;
     $("repBlog").value = blogText(C);
     $("repHost").value = hostText();
@@ -1010,6 +1096,7 @@
           $(i).value = "";
         });
         $("fDate").value = S.date;
+        renderType();
         renderWarn();
         renderWork();
       },
@@ -1043,7 +1130,11 @@
     if (act === "add") {
       var gid = b.getAttribute("data-game");
       if (!gid || !B[gid]) return;
-      S.games.push({ id: gid, rounds: 1, c: {}, fold: false });
+      var prev = S.games[S.games.length - 1],
+        inherit = {};
+      if (prev && prev.ex)
+        for (var xk in prev.ex) if (prev.ex[xk]) inherit[xk] = 1;
+      S.games.push({ id: gid, rounds: 1, c: {}, fold: false, ex: inherit });
       Q = "";
       save();
       renderGames();
@@ -1062,6 +1153,14 @@
       return;
     }
     if (!gs) return;
+    if (act === "exc") {
+      gs.ex = gs.ex || {};
+      if (gs.ex[id]) delete gs.ex[id];
+      else gs.ex[id] = 1;
+      save();
+      renderGames();
+      return;
+    }
     if (act === "remove") {
       var rgi = gi,
         rnm = gname(gi);
@@ -1104,6 +1203,7 @@
       renderPick();
       return;
     }
+
     if (t.getAttribute("data-act") !== "rounds") return;
     var gs = S.games[parseInt(t.getAttribute("data-gi"), 10)];
     if (!gs) return;
@@ -1116,18 +1216,56 @@
   $("work").addEventListener("change", function (e) {
     var t = e.target,
       act = t.getAttribute("data-act");
+
     if (act === "rounds") {
       var gs = S.games[parseInt(t.getAttribute("data-gi"), 10)];
       t.value = gs.rounds;
     }
   });
 
+  function renderType() {
+    var t = S.rtype;
+    if (
+      !RT.some(function (x) {
+        return x[0] === t;
+      })
+    )
+      t = S.rtype = "chat";
+    $("fType").innerHTML = RT.map(function (x) {
+      return '<option value="' + x[0] + '">' + x[1] + "</option>";
+    }).join("");
+    $("fType").value = t;
+    $("wFac").hidden = !(t === "foreign" || t === "jf");
+    $("wPartner").hidden = !(t === "jr" || t === "jf");
+    $("lPartner").textContent =
+      t === "jf" ? "Иноплеменный (Имя ID)" : "Второй речной (Имя ID)";
+    $("fFac").value = S.faction;
+    $("fPartner").value = S.partner;
+  }
+  $("fType").addEventListener("change", function () {
+    S.rtype = this.value;
+    save();
+    renderType();
+    renderWarn();
+    refreshRes();
+  });
+  $("fFac").addEventListener("change", function () {
+    S.faction = this.value;
+    save();
+    updHost();
+  });
+  $("fPartner").addEventListener("input", function () {
+    S.partner = this.value;
+    save();
+    updHost();
+  });
   $("raw").value = S.raw;
   $("fLeader").value = S.leader;
   $("fT1").value = S.t1;
   $("fT2").value = S.t2;
   $("fWatch").value = S.watcher;
   $("fDate").value = S.date;
+  renderType();
   var RL = {
     abvg: [["За верный ответ", "2"]],
     kluch: [["За верный ответ", "2"]],

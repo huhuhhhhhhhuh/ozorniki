@@ -501,6 +501,12 @@ th.sticky {
   color: var(--moss);
   margin-top: 6px;
 }
+.rbody .sub {
+  margin: 18px 0 8px;
+}
+.rbody .sub:first-of-type {
+  margin-top: 6px;
+}
 
 /* блоки игр */
 .gb {
@@ -777,4 +783,20 @@ details.rules summary:hover {
   font: 400 12px var(--m);
   color: var(--ink);
   white-space: nowrap;
+}
+
+.xb {
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  font: 14px/1 var(--m);
+}
+.xb:hover {
+  border-color: var(--bad);
+  color: var(--bad);
 }

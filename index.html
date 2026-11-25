@@ -34,7 +34,11 @@
               каждой новой недели перепроверяйте правильность
             </li>
             <li>
-              <b>Отчёт.</b> Слева заполните дату, ведущего и следившего в виде
+              <b>Отчёт.</b> Слева сначала выберите тип отчёта: «Игровая / чат»,
+              «Игры иноплеменного», «Совместные: Речной + Речной» или
+              «Совместные: Речной + иноплеменный». Для иноплеменного появится
+              выбор фракции, для совместных игр поле второго ведущего. Затем
+              заполните дату, ведущего и следившего (если он есть) в виде
               «Имя ID» и время игр (цифрами, например 1930 станет 19:30)
             </li>
             <li>
@@ -43,11 +47,17 @@
             </li>
             <li>
               <b>Вкладка «Игры».</b> Добавьте игры, укажите число раундов и
-              отмечайте результаты кнопками + и −
+              отмечайте результаты кнопками + и −. Если игрок не участвовал в
+              конкретной игре, нажмите × рядом с его именем: он переместится вниз
+              в блок «Убраны из игры», а баллы за эту игру не посчитаются.
+              Во всех играх, добавленных после этого, он тоже будет убран,
+              пока вы его не вернёте. Чтобы вернуть, нажмите на его имя в
+              этом блоке
             </li>
             <li>
               <b>Вкладка «Итоги и отчёты».</b> Итоговая таблица баллов за игры,
-              отчёт под блог и отчёт ведущего.
+              отчёт под блог и отчёт об играх выбранного типа. Текст отчёта
+              можно поправить вручную перед копированием
             </li>
             <li>
               <b>Сохранение.</b> Данные хранятся в браузере. «Сбросить всё»
@@ -108,6 +118,24 @@
         <section class="pane">
           <div class="label">Отчёт</div>
           <label class="fld"
+            ><span>Тип отчёта</span><select class="field" id="fType"></select
+          ></label>
+          <label class="fld" id="wFac" hidden
+            ><span>Фракция</span
+            ><select class="field" id="fFac">
+              <option>Север</option>
+              <option>Ветер</option>
+            </select></label
+          >
+          <label class="fld" id="wPartner" hidden
+            ><span id="lPartner">Второй речной (Имя ID)</span
+            ><input
+              class="field"
+              id="fPartner"
+              placeholder="Имя ID"
+              autocomplete="off"
+          /></label>
+          <label class="fld"
             ><span>Дата</span><input class="field" id="fDate" type="date"
           /></label>
 <label class="fld"
@@ -115,7 +143,7 @@
   ><input
     class="field"
     id="fLeader"
-    placeholder="Имя [ID]"
+    placeholder="Имя ID"
     autocomplete="off"
 /></label>
           <div class="two">
@@ -136,7 +164,7 @@
                 class="field"
                 id="fT2"
                 type="text"
-                inputmode="numeric"
+                inputmode="numeric"d
                 maxlength="5"
                 placeholder="чч:мм"
                 autocomplete="off"
@@ -144,7 +172,7 @@
           </div>
           <label class="fld"
             ><span>Следил (если есть)</span
-            ><input class="field" id="fWatch" autocomplete="off" placeholder="Имя [ID]"
+            ><input class="field" id="fWatch" autocomplete="off" placeholder="Имя ID"
 
           /></label>
           <details class="side">
@@ -155,7 +183,7 @@
 <textarea
   id="raw"
   spellcheck="false"
-  placeholder="Имя [ID]&#10;Имя [ID]&#10;Имя [ID]"
+  placeholder="Имя ID&#10;Имя ID&#10;Имя ID"
 ></textarea>
           <div class="bar">
             <div class="stat" id="count"></div>
